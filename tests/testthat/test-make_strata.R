@@ -77,3 +77,18 @@ test_that("don't stratify on Surv objects", {
     check_strata("surv", df)
   })
 })
+
+test_that("make_grouped_strata keeps strata constant within groups", {
+  sizes <- c(100, 90, 80, 70, 60, 50, 40, 30, 20, 15, 10, 5)
+  group <- rep(paste0("g", seq_along(sizes)), sizes)
+  stratum <- rep(
+    c("a", "b", "c", "a", "b", "c", "a", "b", "c", "a", "d", "d"),
+    sizes
+  )
+
+  set.seed(2)
+  out <- make_grouped_strata(group, stratum, pool = 0.1)
+  expect_equal(length(out), length(stratum))
+  expect_true(all(tapply(out, group, function(x) length(unique(x)) == 1L)))
+  expect_false(anyNA(out))
+})

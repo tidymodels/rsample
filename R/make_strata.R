@@ -67,6 +67,61 @@
 #' table(make_strata(x6, breaks = 10))
 #' @export
 make_strata <- function(x, breaks = 4, nunique = 5, pool = .1, depth = 20) {
+  out <- make_strata_bins(
+    x = x,
+    breaks = breaks,
+    nunique = nunique,
+    pool = pool,
+    depth = depth,
+    call = NULL
+  )
+
+  num_miss <- sum(is.na(out))
+  if (num_miss > 0) {
+    out[is.na(out)] <- sample(levels(out), size = num_miss, replace = TRUE)
+  }
+
+  out
+}
+
+make_grouped_strata <- function(
+  group,
+  strata,
+  breaks = 4,
+  nunique = 5,
+  pool = .1,
+  depth = 20,
+  call = rlang::caller_env()
+) {
+  out <- make_strata_bins(
+    x = strata,
+    breaks = breaks,
+    nunique = nunique,
+    pool = pool,
+    depth = depth,
+    call = call
+  )
+
+  na_idx <- is.na(out)
+  if (any(na_idx)) {
+    # Assign pooled or missing strata per group so every row in a group keeps
+    # the same stratum.
+    na_groups <- vctrs::vec_unique(group[na_idx])
+    sampled <- sample(levels(out), size = length(na_groups), replace = TRUE)
+    out[na_idx] <- sampled[vctrs::vec_match(group[na_idx], na_groups)]
+  }
+
+  out
+}
+
+make_strata_bins <- function(
+  x,
+  breaks = 4,
+  nunique = 5,
+  pool = .1,
+  depth = 20,
+  call = rlang::caller_env()
+) {
   default_pool <- 0.1
   num_vals <- unique(stats::na.omit(x))
   n <- length(x)
@@ -77,19 +132,25 @@ make_strata <- function(x, breaks = 4, nunique = 5, pool = .1, depth = 20) {
 
     ## This should really be based on some combo of rate and number.
     if (all(pcts < pool)) {
-      cli_warn(c(
-        "Too little data to stratify.",
-        "*" = "Resampling will be unstratified."
-      ))
+      cli_warn(
+        c(
+          "Too little data to stratify.",
+          "*" = "Resampling will be unstratified."
+        ),
+        call = call
+      )
       return(factor(rep("strata1", n)))
     }
 
     if (pool < default_pool & any(pcts < default_pool)) {
-      cli_warn(c(
-        "Stratifying groups that make up {round(100 * pool)}% of the data may 
+      cli_warn(
+        c(
+          "Stratifying groups that make up {round(100 * pool)}% of the data may 
         be statistically risky.",
-        i = "Consider increasing {.arg pool} to at least 0.1."
-      ))
+          i = "Consider increasing {.arg pool} to at least 0.1."
+        ),
+        call = call
+      )
     }
 
     ## Small groups will be randomly allocated to stratas at end
@@ -101,34 +162,38 @@ make_strata <- function(x, breaks = 4, nunique = 5, pool = .1, depth = 20) {
     out <- factor(as.character(x))
   } else {
     if (breaks < 2) {
-      cli_warn(c(
-        "The bins specified by {.arg breaks} must be >=2.",
-        "*" = "Resampling will be unstratified."
-      ))
+      cli_warn(
+        c(
+          "The bins specified by {.arg breaks} must be >=2.",
+          "*" = "Resampling will be unstratified."
+        ),
+        call = call
+      )
       return(factor(rep("strata1", n)))
     } else if (floor(n / breaks) < depth) {
-      cli_warn(c(
-        "The number of observations in each quantile is below the recommended 
+      cli_warn(
+        c(
+          "The number of observations in each quantile is below the recommended 
         threshold of {depth}.",
-        "*" = "Stratification will use {floor(n / depth)} breaks instead."
-      ))
+          "*" = "Stratification will use {floor(n / depth)} breaks instead."
+        ),
+        call = call
+      )
     }
     breaks <- min(breaks, floor(n / depth))
     if (breaks < 2) {
-      cli_warn(c(
-        "Too little data to stratify.",
-        "*" = "Resampling will be unstratified."
-      ))
+      cli_warn(
+        c(
+          "Too little data to stratify.",
+          "*" = "Resampling will be unstratified."
+        ),
+        call = call
+      )
       return(factor(rep("strata1", n)))
     }
     pctls <- quantile(x, probs = (0:breaks) / breaks, na.rm = TRUE)
     pctls <- unique(pctls)
     out <- cut(x, breaks = pctls, include.lowest = TRUE)
-  }
-
-  num_miss <- sum(is.na(x))
-  if (num_miss > 0) {
-    out[is.na(x)] <- sample(levels(out), size = num_miss, replace = TRUE)
   }
 
   out

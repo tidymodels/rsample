@@ -143,6 +143,20 @@ test_that("grouping -- strata", {
   expect_true(all(good_holdout))
 })
 
+test_that("group_bootstraps preserves group integrity on pooled strata", {
+  dat_eq <- data.frame(
+    group = rep(paste0("g", 1:21), each = 10),
+    stratum = rep(c(rep("a", 10), rep("b", 10), "c"), each = 10)
+  )
+
+  set.seed(2)
+  rs <- group_bootstraps(dat_eq, group = group, times = 5, strata = stratum)
+  for (s in rs$splits) {
+    expect_equal(nrow(analysis(s)), nrow(dat_eq))
+    expect_length(intersect(analysis(s)$group, assessment(s)$group), 0)
+  }
+})
+
 
 test_that("bad args", {
   expect_snapshot(error = TRUE, {

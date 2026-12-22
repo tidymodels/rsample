@@ -265,8 +265,12 @@ group_boot_splits <- function(
   group <- getElement(data, group)
   if (!is.null(strata)) {
     strata <- getElement(data, strata)
-    strata <- as.character(strata)
-    strata <- make_strata(strata, pool = pool)
+    strata <- make_grouped_strata(
+      group,
+      strata,
+      pool = pool,
+      call = rlang::caller_env()
+    )
   }
 
   n <- nrow(data)

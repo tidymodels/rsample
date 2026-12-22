@@ -1,5 +1,7 @@
 # rsample (development version)
 
+* `group_bootstraps()`, `group_mc_cv()`, and `group_vfold_cv()` now preserve group integrity when pooling rare or missing strata and bin numeric strata into quartiles (#618).
+
 # rsample 1.3.2
 
 * `.get_split_args()` now works with rset objects created by functions from spatialsample without requiring the package to be attached (#599).

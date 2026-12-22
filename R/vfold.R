@@ -340,8 +340,12 @@ group_vfold_splits <- function(
   max_v <- length(unique(group))
   if (!is.null(strata)) {
     strata <- getElement(data, strata)
-    strata <- as.character(strata)
-    strata <- make_strata(strata, pool = pool)
+    strata <- make_grouped_strata(
+      group,
+      strata,
+      pool = pool,
+      call = rlang::caller_env()
+    )
 
     if (is.null(v)) {
       # Set max_v to be the lowest number of groups in a single strata

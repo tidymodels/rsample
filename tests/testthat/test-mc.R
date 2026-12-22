@@ -189,6 +189,24 @@ test_that("grouping -- strata", {
   expect_true(all(good_holdout))
 })
 
+test_that("group_mc_cv preserves group integrity when pooling rare strata", {
+  sizes <- c(100, 90, 80, 70, 60, 50, 40, 30, 20, 15, 10, 5)
+  dat <- data.frame(
+    group = rep(paste0("g", seq_along(sizes)), sizes),
+    stratum = rep(
+      c("a", "b", "c", "a", "b", "c", "a", "b", "c", "a", "d", "d"),
+      sizes
+    )
+  )
+
+  set.seed(2)
+  rs <- group_mc_cv(dat, group = group, times = 5, strata = stratum)
+  for (s in rs$splits) {
+    expect_equal(nrow(analysis(s)) + nrow(assessment(s)), nrow(dat))
+    expect_length(intersect(analysis(s)$group, assessment(s)$group), 0)
+  }
+})
+
 test_that("grouping - tibble input", {
   warpbreaks2 <- tibble::as_tibble(warpbreaks)
   set.seed(11)

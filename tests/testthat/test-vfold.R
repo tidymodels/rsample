@@ -470,3 +470,79 @@ test_that("grouping -- rsplit labels", {
   original_id <- rs[, grepl("^id", names(rs))]
   expect_equal(all_labs, original_id)
 })
+
+test_that("group_vfold_cv preserves group integrity when pooling rare strata", {
+  sizes <- c(100, 90, 80, 70, 60, 50, 40, 30, 20, 15, 10, 5)
+  dat <- data.frame(
+    group = rep(paste0("g", seq_along(sizes)), sizes),
+    stratum = rep(
+      c("a", "b", "c", "a", "b", "c", "a", "b", "c", "a", "d", "d"),
+      sizes
+    )
+  )
+
+  set.seed(2)
+  folds <- group_vfold_cv(dat, group = group, v = 4, strata = stratum)
+
+  held_out <- unlist(lapply(folds$splits, complement))
+  expect_equal(sort(held_out), seq_len(nrow(dat)))
+  for (s in folds$splits) {
+    expect_length(intersect(analysis(s)$group, assessment(s)$group), 0)
+  }
+
+  set.seed(2)
+  rfolds <- group_vfold_cv(
+    dat,
+    group = group,
+    v = 4,
+    repeats = 3,
+    strata = stratum
+  )
+  for (rep_id in unique(rfolds$id)) {
+    sub <- rfolds[rfolds$id == rep_id, ]
+    rep_held_out <- unlist(lapply(sub$splits, complement))
+    expect_equal(sort(rep_held_out), seq_len(nrow(dat)))
+    for (s in sub$splits) {
+      expect_length(intersect(analysis(s)$group, assessment(s)$group), 0)
+    }
+  }
+
+  dat_na <- dat
+  dat_na$stratum[dat_na$group %in% c("g11", "g12")] <- NA
+  set.seed(2)
+  folds_na <- group_vfold_cv(dat_na, group = group, v = 4, strata = stratum)
+  expect_equal(
+    sort(unlist(lapply(folds_na$splits, complement))),
+    seq_len(nrow(dat_na))
+  )
+  for (s in folds_na$splits) {
+    expect_length(intersect(analysis(s)$group, assessment(s)$group), 0)
+  }
+})
+
+test_that("group_vfold_cv bins numeric strata into quartiles", {
+  dat_num <- data.frame(
+    group = rep(paste0("g", 1:40), each = 20),
+    num_stratum = rep(seq_len(40), each = 20)
+  )
+
+  set.seed(2)
+  expect_no_warning(
+    folds <- group_vfold_cv(dat_num, group = group, v = 4, strata = num_stratum)
+  )
+  expect_equal(
+    sort(unlist(lapply(folds$splits, complement))),
+    seq_len(nrow(dat_num))
+  )
+  q_bins <- cut(
+    dat_num$num_stratum,
+    quantile(dat_num$num_stratum),
+    include.lowest = TRUE
+  )
+  for (s in folds$splits) {
+    idx <- complement(s)
+    expect_length(intersect(analysis(s)$group, assessment(s)$group), 0)
+    first <- !duplicated(dat_num$group[idx])
+    expect_true(all(as.integer(table(q_bins[idx][first])) %in% 2:3))
+  }
+})
